@@ -1,0 +1,27 @@
+# Core
+streamlit>=1.43
+python-dotenv
+
+# Gemini
+google-genai
+
+# Database — PostgreSQL (Supabase)
+psycopg2-binary
+psycopg2-binary==2.9.12
+
+# PDF
+pypdf
+pdf2image
+
+# OCR
+pytesseract
+
+# Vector search
+faiss-cpu
+numpy
+
+# Image
+Pillow
+
+# RAG
+rank_bm25

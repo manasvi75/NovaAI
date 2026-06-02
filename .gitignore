@@ -1,0 +1,31 @@
+# Secrets — NEVER push to GitHub
+.streamlit/secrets.toml
+.streamlit/secrets_template.toml
+.env
+
+# Database
+*.db
+*.sqlite
+
+# Storage / uploads
+uploads/*
+storage/*
+!uploads/.gitkeep
+!storage/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# OS
+.DS_Store
+Thumbs.db
