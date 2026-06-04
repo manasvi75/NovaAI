@@ -6,7 +6,6 @@ python-dotenv
 google-genai
 
 # Database — PostgreSQL (Supabase)
-psycopg2-binary
 psycopg2-binary==2.9.12
 
 # PDF
@@ -25,3 +24,6 @@ Pillow
 
 # RAG
 rank_bm25
+
+# Voice
+faster-whisper

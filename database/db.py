@@ -1,8 +1,8 @@
 """
-db.py — PostgreSQL (Supabase) for sessions + messages + users
+db.py — PostgreSQL (Supabase) with connection pooling
 
-Uses psycopg2. Connection string is read from st.secrets["database"]["url"]
-which is set in .streamlit/secrets.toml (local) or Streamlit Cloud secrets.
+Fix: Uses psycopg2 ThreadedConnectionPool so connections are reused
+     instead of opened/closed on every query (was the #1 slowness cause).
 """
 
 import os
@@ -13,8 +13,11 @@ from datetime import datetime, timedelta
 
 import psycopg2
 import psycopg2.extras
+from psycopg2 import pool
 import streamlit as st
 
+# ── Connection pool (created once, reused forever) ────────────────────────────
+_pool: pool.ThreadedConnectionPool | None = None
 
 def _get_url() -> str:
     try:
@@ -26,9 +29,22 @@ def _get_url() -> str:
         return url
 
 
+def _get_pool() -> pool.ThreadedConnectionPool:
+    global _pool
+    if _pool is None or _pool.closed:
+        _pool = pool.ThreadedConnectionPool(
+            minconn=1,
+            maxconn=5,      # free Supabase allows up to 60 connections
+            dsn=_get_url(),
+        )
+    return _pool
+
+
 @contextmanager
 def get_db():
-    conn = psycopg2.connect(_get_url())
+    """Get a connection from the pool, return it after use."""
+    p = _get_pool()
+    conn = p.getconn()
     try:
         yield conn
         conn.commit()
@@ -36,7 +52,7 @@ def get_db():
         conn.rollback()
         raise
     finally:
-        conn.close()
+        p.putconn(conn)
 
 
 def init_db():
