@@ -194,8 +194,13 @@ refresh();new MutationObserver(refresh).observe(doc.body,{subtree:true,attribute
 @st.cache_resource
 def get_gemini_client():
     from google import genai
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
+    # Read from st.secrets first (Streamlit Cloud), then .env fallback
+    try:
+        api_key = st.secrets["gemini"]["api_key"].strip()
+    except Exception:
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
+        st.error("Gemini API key not set. Add it in Streamlit Cloud secrets.")
         st.stop()
     return genai.Client(api_key=api_key)
 
@@ -424,52 +429,10 @@ with st.sidebar:
             st.caption("No documents indexed yet.")
 
     # ── TAB 3: Settings ──
+    # ── TAB 3: Settings ──
     with tab_settings:
         st.markdown('<div style="height:.3rem"></div>', unsafe_allow_html=True)
-        st.markdown("**🔑 API Key**")
 
-        # Show masked hint if a key already exists (never pre-fill the real value)
-        existing_key = os.getenv("GEMINI_API_KEY", "")
-        placeholder  = "AIzaSy…"
-        if existing_key:
-            placeholder = existing_key[:8] + "••••••••••••••••••••" + existing_key[-4:]
-
-        api_key_input = st.text_input(
-            "Gemini API Key",
-            value="",                    # never pre-fill — avoids leaking key in HTML source
-            type="password",
-            label_visibility="collapsed",
-            placeholder=placeholder,
-        )
-
-        if api_key_input:
-            # Validate basic format: Gemini keys start with "AIza" and are ~39 chars
-            key = api_key_input.strip()
-            if not key.startswith("AIza") or len(key) < 20:
-                st.error("⚠️ That doesn't look like a valid Gemini API key (should start with 'AIza').")
-            elif key == existing_key:
-                st.info("This is already your current key.")
-            else:
-                try:
-                    env_path = os.path.join(BASE_DIR, ".env")
-                    lines = open(env_path).readlines() if os.path.exists(env_path) else []
-                    new_lines = [l for l in lines if not l.startswith("GEMINI_API_KEY")]
-                    new_lines.append(f"GEMINI_API_KEY={key}\n")
-                    with open(env_path, "w") as f:
-                        f.writelines(new_lines)
-                    st.success("✅ Key saved. Restart the app to apply.")
-                except Exception as e:
-                    st.error(f"Could not save key: {e}")
-
-        st.divider()
-        st.markdown("**🎙️ Voice Input**")
-        if is_voice_available():
-            st.caption("Voice is ready. Use the **＋ Attach** button below the chat to upload audio.")
-        else:
-            st.caption("Voice is not installed. Run:")
-            st.code("pip install faster-whisper")
-
-        st.divider()
         st.markdown("**🗑️ Danger Zone**")
         if st.button("Clear all chats", use_container_width=True):
             for cid, _, *_ in get_all_sessions(current_user_id):
@@ -487,6 +450,7 @@ with st.sidebar:
         if st.button("🚪 Sign out", use_container_width=True):
             logout()
             st.rerun()
+        # ── User info + Logout ──
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -605,9 +569,10 @@ with st.bottom:
                         try:
                             text = transcribe_audio(quick_audio.read(), quick_audio.name)
                             st.session_state["voice_transcript"] = text
+                            st.session_state["voice_auto_send"] = True
                             st.session_state.show_attach = False
                         except Exception as e:
-                            st.error(str(e))
+                            st.error(f"Transcription failed: {e}")
                     st.rerun()
             else:
                 st.caption("Install faster-whisper")
